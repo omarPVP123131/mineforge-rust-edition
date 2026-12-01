@@ -2086,6 +2086,29 @@ mod tests {
     }
 
     #[test]
+    fn retro_alone_drops_the_menu_blur_and_the_vignette() {
+        // A blurred menu and the vignette are full-screen blends: on llvmpipe they cost
+        // ~10 and ~17 ms a frame on an i3-540 (QA field data, cont.11), so Retro, the
+        // preset for machines the CPU draws for, trades both away. The other presets
+        // keep the player's own choice of them, as they keep the display preferences.
+        for preset in Preset::ALL {
+            let mut s = crate::settings::Settings {
+                menu_blur: 8,
+                vignette: true,
+                ..Default::default()
+            };
+            apply_preset(preset, &mut s);
+            if preset == Preset::Retro {
+                assert_eq!(s.menu_blur, 0, "Retro left the menu blur on");
+                assert!(!s.vignette, "Retro left the vignette on");
+            } else {
+                assert_eq!(s.menu_blur, 8, "{preset:?} touched the player's menu blur");
+                assert!(s.vignette, "{preset:?} touched the player's vignette");
+            }
+        }
+    }
+
+    #[test]
     fn automatic_workers_leave_a_core_as_vanilla_does() {
         let g = Graphics::default();
         assert_eq!(g.workers, 0);

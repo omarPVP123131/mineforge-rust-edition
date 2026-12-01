@@ -8,11 +8,13 @@
 use super::{EntityCullingMode, GpuCullingMode, ParticleCullingMode, Preset, Upscaling};
 use crate::settings::Settings;
 
-/// What differs between the presets. Every one of them also turns on entity and particle
+/// Difference between the presets. Every one of them also turns on entity and particle
 /// culling on a worker, the block-entity caches and GPU Culling's Auto (which tries it only
 /// where it makes frames faster), keeps cave culling and the fog on, uploads meshes
 /// unthrottled and draws at a fixed resolution without TAA. Every one but Retro also keeps
-/// the sky, the weather and the animated textures on.
+/// the sky, the weather and the animated textures on; Retro alone also turns off the menu
+/// blur and the vignette, the two full-screen blends a software renderer pays per frame,
+/// while every other preset leaves them at the player's choice.
 struct Table {
     render_distance: i32,
     simulation_distance: i32,
@@ -37,6 +39,11 @@ struct Table {
     sky: bool,
     weather: bool,
     animated_textures: bool,
+    /// The menu blur and the vignette, full-screen blends a software renderer
+    /// pays per frame (10 and 17 ms of llvmpipe on an i3-540, QA field data):
+    /// Retro turns both off, every other preset keeps the player's choice.
+    menu_blur: Option<i32>,
+    vignette: Option<bool>,
 }
 
 fn table(preset: Preset) -> Option<Table> {
@@ -65,6 +72,8 @@ fn table(preset: Preset) -> Option<Table> {
             sky: false,
             weather: false,
             animated_textures: false,
+            menu_blur: Some(0),
+            vignette: Some(false),
         },
         Preset::FullPerformance => Table {
             render_distance: 6,
@@ -85,6 +94,8 @@ fn table(preset: Preset) -> Option<Table> {
             sky: true,
             weather: true,
             animated_textures: true,
+            menu_blur: None,
+            vignette: None,
         },
         Preset::Performance => Table {
             render_distance: 8,
@@ -105,6 +116,8 @@ fn table(preset: Preset) -> Option<Table> {
             sky: true,
             weather: true,
             animated_textures: true,
+            menu_blur: None,
+            vignette: None,
         },
         Preset::Balanced => Table {
             render_distance: 12,
@@ -125,6 +138,8 @@ fn table(preset: Preset) -> Option<Table> {
             sky: true,
             weather: true,
             animated_textures: true,
+            menu_blur: None,
+            vignette: None,
         },
         Preset::Quality => Table {
             render_distance: 16,
@@ -145,6 +160,8 @@ fn table(preset: Preset) -> Option<Table> {
             sky: true,
             weather: true,
             animated_textures: true,
+            menu_blur: None,
+            vignette: None,
         },
         Preset::Ultra => Table {
             render_distance: 24,
@@ -165,6 +182,8 @@ fn table(preset: Preset) -> Option<Table> {
             sky: true,
             weather: true,
             animated_textures: true,
+            menu_blur: None,
+            vignette: None,
         },
         Preset::Custom => return None,
     })
@@ -212,4 +231,11 @@ pub fn apply_preset(preset: Preset, s: &mut Settings) {
     g.taa = false;
     g.msaa4x = false;
     g.upscaling = Upscaling::Native;
+    // `None` keeps whatever the player chose; only Retro names them (MFRE, F23).
+    if let Some(menu_blur) = t.menu_blur {
+        s.menu_blur = menu_blur;
+    }
+    if let Some(vignette) = t.vignette {
+        s.vignette = vignette;
+    }
 }
